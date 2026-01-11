@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Zombie Defense 3D</title>
+<style>
+  /* Basic resets and fonts */
+  body {
+    margin: 0;
+    padding: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    background: linear-gradient(to bottom, #0f172a 0%, #1e1b2e 40%, #2b2442 70%, #3f3c5a 100%);
+    color: white;
+    font-family: sans-serif;
+  }
+  h1 {
+    margin-top: 20px;
+    margin-bottom: 10px;
+    font-size: 48px;
+    color: #f43f5e;
+    text-shadow: 0 0 8px rgba(0,0,0,0.5);
+  }
+  p.subtitle {
+    margin-top: 0;
+    margin-bottom: 20px;
+    color: #d1d5db;
+    text-align: center;
+  }
+  /* HUD styles */
+  #hud {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 10px;
+    font-weight: bold;
+    font-size: 18px;
+  }
+  .hud-box {
+    padding: 6px 14px;
+    border-radius: 8px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+  }
+  #scoreBox {
+    background: #b45309;
+    color: white;
+  }
+  #healthBox {
+    color: white;
+  }
+  #ammoBox {
+    color: white;
+  }
+  /* Game container */
+  #gameContainer {
+    position: relative;
+    width: 800px;
+    height: 600px;
+    border: 4px solid #1e293b;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+    background: linear-gradient(to bottom, #0f172a 0%, #1e293b 40%, #334155 70%, #475569 100%);
+    cursor: crosshair;
+  }
+  /* Path/horizon effect */
+  #path {
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    transform: translateX(-50%);
+    width: 70%;
+    height: 100%;
+    background: linear-gradient(to bottom, rgba(100,100,100,0.2) 0%, rgba(80,80,80,0.5) 100%);
+    clip-path: polygon(45% 0%, 55% 0%, 100% 100%, 0% 100%);
+    pointer-events: none;
+  }
+  /* Home emoji */
+  #home {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 30px;
+    font-size: 64px;
+    text-shadow: 0 2px 6px rgba(0,0,0,0.5);
+    pointer-events: none;
+  }
+  /* Zombie element */
+  .zombie {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    color: white;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+    pointer-events: none;
+  }
+  /* Crosshair */
+  #crosshair {
+    position: absolute;
+    width: 40px;
+    height: 40px;
+    pointer-events: none;
+  }
+  #crosshair:before, #crosshair:after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    background: rgba(239,68,68,0.9);
+  }
+  #crosshair:before {
+    width: 2px;
+    height: 40px;
+    transform: translate(-50%, -50%);
+  }
+  #crosshair:after {
+    width: 40px;
+    height: 2px;
+    transform: translate(-50%, -50%);
+  }
+  /* Muzzle flash */
+  .muzzle-flash {
+    position: absolute;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    pointer-events: none;
+    background: radial-gradient(circle, #facc15 0%, #f97316 40%, transparent 70%);
+    opacity: 0.8;
+    animation: flash 0.2s forwards;
+  }
+  @keyframes flash {
+    from { transform: scale(1); opacity: 0.8; }
+    to { transform: scale(2); opacity: 0; }
+  }
+  /* Overlays */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    z-index: 10;
+    text-align: center;
+  }
+  .overlay button {
+    margin-top: 20px;
+    padding: 12px 24px;
+    font-size: 20px;
+    border: none;
+    border-radius: 8px;
+    background: #dc2626;
+    color: white;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.5);
+  }
+  .overlay button:hover {
+    background: #b91c1c;
+  }
+  /* Reload overlay */
+  #reloadOverlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 9;
+    color: #facc15;
+    font-size: 36px;
+    font-weight: bold;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+  }
+  /* Empty ammo warning */
+  #emptyAmmo {
+    position: absolute;
+    top: 35%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #dc2626;
+    padding: 12px 24px;
+    border-radius: 8px;
+    color: white;
+    font-size: 24px;
+    font-weight: bold;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.5);
+    animation: bounce 1s infinite;
+    z-index: 9;
+  }
+  @keyframes bounce {
+    0%, 100% { transform: translate(-50%, -50%) scale(1); }
+    50% { transform: translate(-50%, -50%) scale(1.1); }
+  }
+</style>
+</head>
+<body>
+  <h1>🧟 Zombie Defense 3D</h1>
+  <p class="subtitle">Click to shoot zombies before they reach your home!</p>
+  <div id="hud">
+    <div id="scoreBox" class="hud-box">💀 Score: <span id="scoreVal">0</span></div>
+    <div id="healthBox" class="hud-box">🏠 Health: <span id="healthVal">100</span>%</div>
+    <div id="ammoBox" class="hud-box">🔫 <span id="ammoVal">30</span>/30</div>
+  </div>
+  <div id="gameContainer">
+    <div id="path"></div>
+    <div id="home">🏠</div>
+    <!-- reload overlay and others will be inserted dynamically -->
+  </div>
+  <script>
+    // Constants
+    const CANVAS_WIDTH = 800;
+    const CANVAS_HEIGHT = 600;
+
+    // Game state variables
+    let gameStarted = false;
+    let gameOver = false;
+    let score = 0;
+    let ammo = 30;
+    let isReloading = false;
+    let homeHealth = 100;
+    let zombies = [];
+    let spawnTimer = 0;
+    let animationFrameId;
+
+    // Cursor position
+    let cursorPos = { x: CANVAS_WIDTH / 2, y: CANVAS_HEIGHT / 2 };
+
+    // DOM elements
+    const gameContainer = document.getElementById('gameContainer');
+    const scoreVal = document.getElementById('scoreVal');
+    const healthVal = document.getElementById('healthVal');
+    const ammoVal = document.getElementById('ammoVal');
+    const healthBox = document.getElementById('healthBox');
+    const ammoBox = document.getElementById('ammoBox');
+
+    // Crosshair element
+    const crosshair = document.createElement('div');
+    crosshair.id = 'crosshair';
+    gameContainer.appendChild(crosshair);
+
+    // Reload overlay element
+    const reloadOverlay = document.createElement('div');
+    reloadOverlay.id = 'reloadOverlay';
+    reloadOverlay.style.display = 'none';
+    reloadOverlay.textContent = 'RELOADING...';
+    gameContainer.appendChild(reloadOverlay);
+
+    // Empty ammo warning
+    const emptyAmmo = document.createElement('div');
+    emptyAmmo.id = 'emptyAmmo';
+    emptyAmmo.textContent = 'Press R to Reload!';
+    emptyAmmo.style.display = 'none';
+    gameContainer.appendChild(emptyAmmo);
+
+    // Start screen overlay
+    const startOverlay = document.createElement('div');
+    startOverlay.className = 'overlay';
+    startOverlay.innerHTML = `
+      <div style="font-size: 96px; margin-bottom: 16px;">🧟🏠🔫</div>
+      <h2 style="font-size: 48px; margin-bottom: 20px;">Defend Your Home!</h2>
+      <div style="font-size: 20px; color: #cbd5e1; margin-bottom: 24px; line-height: 1.6;">
+        <p>🖱️ <strong>Click</strong> to shoot zombies</p>
+        <p>🎯 Zombies get <strong>bigger</strong> as they approach</p>
+        <p>🔫 <strong>30 bullets</strong> - Press <strong>R</strong> to reload</p>
+        <p>💀 Each kill = <strong>+10 points</strong></p>
+        <p>🏠 Don't let them reach your home!</p>
+      </div>
+      <button id="startBtn">START DEFENSE</button>
+    `;
+    gameContainer.appendChild(startOverlay);
+
+    // Game over overlay
+    const gameOverOverlay = document.createElement('div');
+    gameOverOverlay.className = 'overlay';
+    gameOverOverlay.style.display = 'none';
+    gameOverOverlay.innerHTML = `
+      <div style="font-size: 120px; margin-bottom: 20px;">💀</div>
+      <h2 style="font-size: 60px; color: #ef4444; margin-bottom: 16px;">HOME DESTROYED!</h2>
+      <p id="finalScore" style="font-size: 32px; margin-bottom: 6px;"></p>
+      <p id="killsCount" style="font-size: 24px; margin-bottom: 20px; color: #cbd5e1;"></p>
+      <button id="retryBtn">TRY AGAIN</button>
+    `;
+    gameContainer.appendChild(gameOverOverlay);
+
+    // Event handler: start game
+    startOverlay.querySelector('#startBtn').addEventListener('click', startGame);
+    gameOverOverlay.querySelector('#retryBtn').addEventListener('click', startGame);
+
+    // Mouse move to update crosshair
+    gameContainer.addEventListener('mousemove', (e) => {
+      const rect = gameContainer.getBoundingClientRect();
+      cursorPos.x = e.clientX - rect.left;
+      cursorPos.y = e.clientY - rect.top;
+      updateCrosshair();
+    });
+
+    // Click to shoot
+    gameContainer.addEventListener('click', (e) => {
+      if (!gameStarted || gameOver) return;
+      handleShoot(e);
+    });
+
+    // Keydown for reload (r or R)
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'r' || e.key === 'R') {
+        handleReload();
+      }
+    });
+
+    function updateCrosshair() {
+      if (!gameStarted || gameOver) {
+        crosshair.style.display = 'none';
+        return;
+      }
+      crosshair.style.display = 'block';
+      crosshair.style.left = (cursorPos.x - 20) + 'px';
+      crosshair.style.top = (cursorPos.y - 20) + 'px';
+    }
+
+    function handleShoot(e) {
+      if (isReloading || ammo <= 0) {
+        if (ammo <= 0 && !isReloading) {
+          emptyAmmo.style.display = 'block';
+          setTimeout(() => { emptyAmmo.style.display = 'none'; }, 1000);
+        }
+        return;
+      }
+      // reduce ammo
+      ammo--;
+      ammoVal.textContent = ammo;
+      updateAmmoColor();
+
+      // show muzzle flash
+      const rect = gameContainer.getBoundingClientRect();
+      const clickX = e.clientX - rect.left;
+      const clickY = e.clientY - rect.top;
+      showMuzzleFlash(clickX, clickY);
+
+      // check hits
+      let hit = false;
+      for (let i = zombies.length - 1; i >= 0; i--) {
+        const z = zombies[i];
+        const dx = z.x - clickX;
+        const dy = z.y - clickY;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+        if (distance < z.size / 2) {
+          // hit
+          zombies.splice(i, 1);
+          gameContainer.removeChild(z.element);
+          score += 10;
+          scoreVal.textContent = score;
+          hit = true;
+        }
+      }
+    }
+
+    function showMuzzleFlash(x, y) {
+      const flash = document.createElement('div');
+      flash.className = 'muzzle-flash';
+      flash.style.left = (x - 16) + 'px';
+      flash.style.top = (y - 16) + 'px';
+      gameContainer.appendChild(flash);
+      setTimeout(() => {
+        gameContainer.removeChild(flash);
+      }, 200);
+    }
+
+    function handleReload() {
+      if (isReloading || ammo === 30 || !gameStarted || gameOver) return;
+      isReloading = true;
+      reloadOverlay.style.display = 'flex';
+      // reload after 1.5 seconds
+      setTimeout(() => {
+        ammo = 30;
+        ammoVal.textContent = ammo;
+        updateAmmoColor();
+        isReloading = false;
+        reloadOverlay.style.display = 'none';
+      }, 1500);
+    }
+
+    function updateAmmoColor() {
+      if (ammo > 10) {
+        ammoBox.style.background = '#2563eb';
+      } else if (ammo > 0) {
+        ammoBox.style.background = '#ea580c';
+      } else {
+        ammoBox.style.background = '#dc2626';
+      }
+    }
+
+    function updateHealthColor() {
+      if (homeHealth > 50) {
+        healthBox.style.background = '#16a34a';
+      } else if (homeHealth > 20) {
+        healthBox.style.background = '#ca8a04';
+      } else {
+        healthBox.style.background = '#dc2626';
+      }
+    }
+
+    function startGame() {
+      // reset state
+      gameStarted = true;
+      gameOver = false;
+      score = 0;
+      ammo = 30;
+      isReloading = false;
+      homeHealth = 100;
+      zombies.forEach(z => gameContainer.removeChild(z.element));
+      zombies = [];
+      spawnTimer = 0;
+      // update HUD
+      scoreVal.textContent = score;
+      ammoVal.textContent = ammo;
+      healthVal.textContent = homeHealth;
+      updateAmmoColor();
+      updateHealthColor();
+      // hide overlays
+      startOverlay.style.display = 'none';
+      gameOverOverlay.style.display = 'none';
+      reloadOverlay.style.display = 'none';
+      emptyAmmo.style.display = 'none';
+      // start loop
+      if (animationFrameId) {
+        cancelAnimationFrame(animationFrameId);
+      }
+      loop();
+    }
+
+    function endGame() {
+      gameOver = true;
+      // cancel animation
+      if (animationFrameId) {
+        cancelAnimationFrame(animationFrameId);
+      }
+      // show game over overlay with final score and kills
+      const kills = Math.floor(score / 10);
+      document.getElementById('finalScore').textContent = 'Score: ' + score;
+      document.getElementById('killsCount').textContent = 'Zombies Killed: ' + kills;
+      gameOverOverlay.style.display = 'flex';
+      // hide crosshair
+      crosshair.style.display = 'none';
+    }
+
+    function loop() {
+      if (!gameStarted || gameOver) return;
+      // update zombies positions
+      for (let i = zombies.length - 1; i >= 0; i--) {
+        const z = zombies[i];
+        // move down
+        z.y += z.speed;
+        // calculate progress and adjust size
+        const progress = z.y / CANVAS_HEIGHT;
+        z.size = z.baseSize * (0.5 + progress * 2);
+        // update element
+        z.element.style.left = (z.x - z.size/2) + 'px';
+        z.element.style.top = (z.y - z.size/2) + 'px';
+        z.element.style.width = z.size + 'px';
+        z.element.style.height = z.size + 'px';
+        // adjust brightness
+        const brightness = 0.5 + progress * 0.5;
+        z.element.style.filter = `brightness(${brightness})`;
+        z.element.style.transform = `scale(${z.size / 40})`;
+
+        // check if reached home
+        if (z.y >= CANVAS_HEIGHT - 100) {
+          // remove
+          gameContainer.removeChild(z.element);
+          zombies.splice(i, 1);
+          // reduce home health
+          homeHealth = Math.max(0, homeHealth - 15);
+          healthVal.textContent = homeHealth;
+          updateHealthColor();
+          if (homeHealth <= 0) {
+            endGame();
+          }
+        }
+      }
+      // spawn zombies
+      spawnTimer++;
+      const spawnRate = Math.max(40, 100 - Math.floor(score / 20));
+      if (spawnTimer >= spawnRate) {
+        spawnTimer = 0;
+        spawnZombie();
+      }
+
+      // schedule next frame
+      animationFrameId = requestAnimationFrame(loop);
+    }
+
+    function spawnZombie() {
+      const z = {};
+      z.id = Date.now() + Math.random();
+      z.x = 100 + Math.random() * (CANVAS_WIDTH - 200);
+      z.y = 50;
+      z.speed = 1 + Math.random() * 1.5;
+      z.baseSize = 40;
+      z.size = 20;
+      z.type = Math.floor(Math.random() * 3);
+      // create element
+      const el = document.createElement('div');
+      el.className = 'zombie';
+      // assign color based on type
+      const colors = ['#22c55e', '#84cc16', '#65a30d'];
+      el.style.backgroundColor = colors[z.type];
+      el.style.left = (z.x - z.size/2) + 'px';
+      el.style.top = (z.y - z.size/2) + 'px';
+      el.style.width = z.size + 'px';
+      el.style.height = z.size + 'px';
+      // display emoji inside
+      el.textContent = '🧟';
+      el.style.fontSize = '24px';
+      el.style.alignItems = 'center';
+      el.style.justifyContent = 'center';
+      el.style.display = 'flex';
+      gameContainer.appendChild(el);
+      z.element = el;
+      zombies.push(z);
+    }
+
+    // initialize health and ammo colors
+    updateAmmoColor();
+    updateHealthColor();
+    updateCrosshair();
+
+  </script>
+</body>
+</html>
